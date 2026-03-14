@@ -1,0 +1,35 @@
+{
+  "name": "nestjs-chat-backend",
+  "version": "1.0.0",
+  "description": "A simple real-time chat room backend using NestJS and Socket.IO.",
+  "main": "dist/main.js",
+  "scripts": {
+    "start": "node dist/main.js",
+    "build": "tsc",
+    "watch": "tsc -w",
+    "start:dev": "nest start --watch"
+  },
+  "dependencies": {
+    "@nestjs/common": "^9.0.0",
+    "@nestjs/core": "^9.0.0",
+    "@nestjs/platform-express": "^9.0.0",
+    "@nestjs/platform-socket.io": "^11.1.16",
+    "@nestjs/websockets": "^11.1.16",
+    "reflect-metadata": "^0.1.13",
+    "rxjs": "^7.0.0",
+    "socket.io": "^4.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^9.0.0",
+    "@nestjs/schematics": "^9.0.0",
+    "typescript": "^4.5.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core"
+    ]
+  }
+}

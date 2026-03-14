@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NestJS Socket.IO Chat</title>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 1200px;
+    }
+
+    .chat-box {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 12px 12px 0 0;
+    }
+
+    .header h2 {
+      margin-bottom: 10px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .status-dot.disconnected {
+      background: #ef4444;
+    }
+
+    .input-section {
+      display: flex;
+      gap: 10px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e9ecef;
+    }
+
+    .input-section input,
+    .input-section button {
+      padding: 10px 15px;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .input-section input {
+      flex: 1;
+      background: white;
+    }
+
+    .input-section button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s;
+    }
+
+    .input-section button:hover {
+      transform: scale(1.05);
+    }
+
+    .input-section button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: scale(1);
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      padding: 12px 15px;
+      border-radius: 8px;
+      word-wrap: break-word;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.system {
+      background: #e7f3ff;
+      color: #0066cc;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .message.user {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      align-self: flex-end;
+      max-width: 70%;
+    }
+
+    .message.other {
+      background: #e9ecef;
+      color: #212529;
+      align-self: flex-start;
+      max-width: 70%;
+    }
+
+    .message-sender {
+      font-weight: 600;
+      font-size: 12px;
+      opacity: 0.8;
+      margin-bottom: 4px;
+    }
+
+    .setup-section {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .setup-section h2 {
+      color: #667eea;
+      margin-bottom: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .form-group label {
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #212529;
+    }
+
+    .form-group input {
+      padding: 12px 15px;
+      border: 2px solid #dee2e6;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .button-group button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      transition: transform 0.2s;
+    }
+
+    .button-group button:hover {
+      transform: scale(1.05);
+    }
+
+    .btn-join {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-leave {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-leave:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .info-box {
+      background: #f0f4ff;
+      border-left: 4px solid #667eea;
+      padding: 15px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #212529;
+      margin-bottom: 15px;
+    }
+
+    .info-box strong {
+      color: #667eea;
+    }
+
+    @media (max-width: 1024px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+
+      .chat-box {
+        height: 500px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Setup Section -->
+    <div class="setup-section">
+      <h2>⚙️ Chat Setup</h2>
+      
+      <div class="info-box">
+        <strong>Server:</strong> ws://localhost:3000
+      </div>
+
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" placeholder="Enter your username" value="User">
+      </div>
+
+      <div class="form-group">
+        <label for="room">Room Name</label>
+        <input type="text" id="room" placeholder="Enter room name" value="general">
+      </div>
+
+      <div class="button-group">
+        <button class="btn-join" id="joinBtn" onclick="joinRoom()">
+          Join Room
+        </button>
+        <button class="btn-leave" id="leaveBtn" onclick="leaveRoom()" disabled>
+          Leave Room
+        </button>
+      </div>
+
+      <div class="info-box" style="margin-top: 20px;">
+        <strong>Status:</strong>
+        <div class="status" style="margin-top: 8px;">
+          <div class="status-dot disconnected" id="statusDot"></div>
+          <span id="statusText">Disconnected</span>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <strong>Room Info:</strong>
+        <div style="margin-top: 8px;">
+          Current Room: <strong id="currentRoom">-</strong><br>
+          Your Name: <strong id="yourName">-</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Section -->
+    <div class="chat-box">
+      <div class="header">
+        <h2>💬 Chat Room</h2>
+        <div class="status">
+          <div class="status-dot disconnected" id="chatStatusDot"></div>
+          <span id="chatStatusText">Disconnected</span>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="input-section">
+        <input 
+          type="text" 
+          id="messageInput" 
+          placeholder="Type a message..." 
+          onkeypress="handleKeyPress(event)"
+          disabled
+        >
+        <button id="sendBtn" onclick="sendMessage()" disabled>
+          Send
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io('http://localhost:3000', {
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 5
+    });
+    let currentUser = null;
+    let currentRoom = null;
+    let hasShownConnectionError = false;
+
+    // ==================== Connection Events ====================
+    socket.on('connect', () => {
+      console.log('✅ Connected to server');
+      hasShownConnectionError = false;
+      updateConnectionStatus(true);
+      addSystemMessage('Connected to server');
+    });
+
+    socket.on('disconnect', () => {
+      console.log('❌ Disconnected from server');
+      updateConnectionStatus(false);
+      addSystemMessage('Disconnected from server');
+      disableChat();
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('Connection error:', error);
+      // Only show error message once to avoid spam
+      if (!hasShownConnectionError) {
+        addSystemMessage('⚠️ Connection error - attempting to reconnect...');
+        hasShownConnectionError = true;
+      }
+    });
+
+    socket.on('reconnect_attempt', () => {
+      console.log('Attempting to reconnect...');
+    });
+
+    socket.on('reconnect_failed', () => {
+      console.error('Failed to reconnect');
+      addSystemMessage('❌ Failed to reconnect to server. Please refresh the page.');
+      updateConnectionStatus(false);
+      disableChat();
+    });
+
+    // ==================== Room Events ====================
+    socket.on('userJoined', (data) => {
+      console.log('User joined:', data);
+      addSystemMessage(`✅ ${data.username} joined the room`);
+    });
+
+    socket.on('userLeft', (data) => {
+      console.log('User left:', data);
+      addSystemMessage(`❌ ${data.username} left the room`);
+    });
+
+    socket.on('leftRoom', (data) => {
+      console.log('You left room:', data);
+      addSystemMessage('You left the room');
+      currentRoom = null;
+      updateRoomInfo();
+      disableChat();
+    });
+
+    // ==================== Message Events ====================
+    socket.on('newMessage', (data) => {
+      console.log('New message:', data);
+      const isCurrentUser = data.sender === currentUser;
+      addMessage(data.sender, data.content, isCurrentUser);
+    });
+
+    // ==================== Functions ====================
+    function joinRoom() {
+      const username = document.getElementById('username').value.trim();
+      const room = document.getElementById('room').value.trim();
+
+      if (!username) {
+        alert('Please enter a username');
+        return;
+      }
+
+      if (!room) {
+        alert('Please enter a room name');
+        return;
+      }
+
+      currentUser = username;
+      currentRoom = room;
+
+      socket.emit('joinRoom', {
+        username: username,
+        roomName: room
+      });
+
+      updateRoomInfo();
+      enableChat();
+      document.getElementById('joinBtn').disabled = true;
+      document.getElementById('leaveBtn').disabled = false;
+      addSystemMessage(`You joined room "${room}" as "${username}"`);
+    }
+
+    function leaveRoom() {
+      if (!currentRoom) {
+        alert('Not in a room');
+        return;
+      }
+
+      socket.emit('leaveRoom', { room: currentRoom });
+      
+      currentRoom = null;
+      updateRoomInfo();
+      disableChat();
+      document.getElementById('joinBtn').disabled = false;
+      document.getElementById('leaveBtn').disabled = true;
+    }
+
+    function sendMessage() {
+      const messageInput = document.getElementById('messageInput');
+      const content = messageInput.value.trim();
+
+      if (!content) {
+        return;
+      }
+
+      if (!currentRoom || !currentUser) {
+        alert('Not in a room');
+        return;
+      }
+
+      socket.emit('sendMessage', {
+        sender: currentUser,
+        content: content,
+        room: currentRoom
+      });
+
+      messageInput.value = '';
+    }
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    function addMessage(sender, content, isCurrentUser) {
+      const messagesDiv = document.getElementById('messages');
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${isCurrentUser ? 'user' : 'other'}`;
+      messageDiv.innerHTML = `
+        <div class="message-sender">${sender}</div>
+        <div>${content}</div>
+      `;
+      messagesDiv.appendChild(messageDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function addSystemMessage(text) {
+      const messagesDiv = document.getElementById('messages');
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message system';
+      messageDiv.textContent = text;
+      messagesDiv.appendChild(messageDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function updateConnectionStatus(connected) {
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const chatStatusDot = document.getElementById('chatStatusDot');
+      const chatStatusText = document.getElementById('chatStatusText');
+
+      if (connected) {
+        statusDot.classList.remove('disconnected');
+        chatStatusDot.classList.remove('disconnected');
+        statusText.textContent = 'Connected';
+        chatStatusText.textContent = 'Connected';
+      } else {
+        statusDot.classList.add('disconnected');
+        chatStatusDot.classList.add('disconnected');
+        statusText.textContent = 'Disconnected';
+        chatStatusText.textContent = 'Disconnected';
+      }
+    }
+
+    function enableChat() {
+      document.getElementById('messageInput').disabled = false;
+      document.getElementById('sendBtn').disabled = false;
+    }
+
+    function disableChat() {
+      document.getElementById('messageInput').disabled = true;
+      document.getElementById('sendBtn').disabled = true;
+      document.getElementById('messageInput').value = '';
+    }
+
+    function updateRoomInfo() {
+      document.getElementById('currentRoom').textContent = currentRoom || '-';
+      document.getElementById('yourName').textContent = currentUser || '-';
+    }
+
+    // Initial state
+    disableChat();
+  </script>
+</body>
+</html>
